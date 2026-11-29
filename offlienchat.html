@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Offline Chrome AI Chat</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { max-width: 720px; margin: 2rem auto; padding: 0 1rem; background: #0f172a; color: #f8fafc; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+    #status { font-size: 0.85rem; color: #94a3b8; }
+    #chat { height: 65vh; overflow-y: auto; border: 1px solid #334155; border-radius: 10px; padding: 1rem; background: #1e293b; display: flex; flex-direction: column; gap: 0.75rem; }
+    .msg { padding: 0.75rem 1rem; border-radius: 8px; max-width: 82%; white-space: pre-wrap; line-height: 1.45; }
+    .user { background: #2563eb; align-self: flex-end; }
+    .assistant { background: #334155; align-self: flex-start; }
+    form { display: flex; gap: 0.5rem; margin-top: 1rem; }
+    input { flex: 1; padding: 0.75rem; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #fff; font-size: 1rem; }
+    button { padding: 0.75rem 1.25rem; border: none; border-radius: 8px; background: #3b82f6; color: #fff; font-weight: 600; cursor: pointer; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    #resetBtn { background: #475569; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h2 style="margin:0;">Local Gemini Nano Chat</h2>
+      <div id="status">Checking local model...</div>
+    </div>
+    <button id="resetBtn" type="button">New Chat</button>
+  </header>
+
+  <div id="chat"></div>
+
+  <form id="chatForm">
+    <input id="promptInput" type="text" placeholder="Ask anything offline..." autocomplete="off" required />
+    <button id="sendBtn" type="submit" disabled>Send</button>
+  </form>
+
+  <script>
+    const chatEl = document.getElementById('chat');
+    const statusEl = document.getElementById('status');
+    const formEl = document.getElementById('chatForm');
+    const inputEl = document.getElementById('promptInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const resetBtn = document.getElementById('resetBtn');
+
+    let session = null;
+
+    function addBubble(role, text = '') {
+      const div = document.createElement('div');
+      div.className = `msg ${role}`;
+      div.textContent = text;
+      chatEl.appendChild(div);
+      chatEl.scrollTop = chatEl.scrollHeight;
+      return div;
+    }
+
+    async function initSession() {
+      if (typeof LanguageModel === 'undefined') {
+        statusEl.textContent = 'LanguageModel API not found. Enable Chrome flags and serve over localhost.';
+        return;
+      }
+
+      const availability = await LanguageModel.availability();
+      if (availability === 'unavailable') {
+        statusEl.textContent = 'On-device model unavailable on this hardware.';
+        return;
+      }
+
+      if (session) {
+        session.destroy();
+      }
+
+      statusEl.textContent = availability === 'available'
+        ? 'Loading local model into memory...'
+        : 'Downloading model to device...';
+
+      session = await LanguageModel.create({
+        initialPrompts: [
+          { role: 'system', content: 'You are a concise, helpful offline assistant.' }
+        ],
+        monitor(m) {
+          m.addEventListener('downloadprogress', (e) => {
+            const pct = e.total ? ((e.loaded / e.total) * 100).toFixed(0) : Math.round(e.loaded * 100);
+            statusEl.textContent = `Downloading model: ${pct}%`;
+          });
+        }
+      });
+
+      statusEl.textContent = 'Ready (100% Offline)';
+      sendBtn.disabled = false;
+      inputEl.focus();
+    }
+
+    formEl.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = inputEl.value.trim();
+      if (!text || !session) return;
+
+      inputEl.value = '';
+      sendBtn.disabled = true;
+      addBubble('user', text);
+      const replyBubble = addBubble('assistant', '...');
+
+      try {
+        const stream = session.promptStreaming(text);
+        let fullText = '';
+        for await (const chunk of stream) {
+          fullText += chunk;
+          replyBubble.textContent = fullText;
+          chatEl.scrollTop = chatEl.scrollHeight;
+        }
+      } catch (err) {
+        replyBubble.textContent = `Error: ${err.message}`;
+      } finally {
+        sendBtn.disabled = false;
+        inputEl.focus();
+      }
+    });
+
+    resetBtn.addEventListener('click', async () => {
+      chatEl.innerHTML = '';
+      sendBtn.disabled = true;
+      await initSession();
+    });
+
+    initSession();
+  </script>
+</body>
+</html>

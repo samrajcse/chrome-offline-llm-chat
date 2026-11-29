@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Offline Chrome AI Chat + Optional MCP</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Main Chat Area -->
+    <main class="chat-pane">
+      <header class="topbar">
+        <div class="brand">
+          <h1>
+            <span class="brand-sparkle" aria-hidden="true">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z"/>
+              </svg>
+            </span>
+            Offline Chrome AI Chat
+            <span id="modelBadge" class="badge warn">Checking model...</span>
+            <span id="mcpBadge" class="badge">MCP: Off</span>
+          </h1>
+          <div id="statusText" class="status-text">Initializing Chrome LanguageModel API...</div>
+        </div>
+        <div class="topbar-actions">
+          <button id="toggleMcpDrawerBtn" class="btn-secondary" type="button">MCP Settings</button>
+          <button id="resetChatBtn" class="btn-secondary" type="button">New Chat</button>
+        </div>
+      </header>
+
+      <section id="chatMessages" class="chat-messages">
+        <div class="empty-state">
+          <h2>100% Offline On-Device AI</h2>
+          <p>
+            Powered by Google Chrome's built-in <code>LanguageModel</code> (Gemini Nano) Prompt API.
+            No cloud LLM APIs are used.
+          </p>
+          <p style="margin-bottom:0;">
+            MCP support is optional: open <strong>MCP Settings</strong> to connect internet/local MCP servers
+            using <strong>Auto-detect</strong>, <strong>No Auth</strong>, or <strong>OAuth 2.1 (PKCE)</strong>.
+          </p>
+        </div>
+      </section>
+
+      <footer class="composer">
+        <form id="chatForm" class="composer-form">
+          <textarea
+            id="promptInput"
+            rows="1"
+            placeholder="Ask anything offline... (or /tools, /tool <name> {json})"
+            required
+          ></textarea>
+          <button id="sendBtn" class="btn-primary" type="submit" disabled>Send</button>
+        </form>
+        <div class="composer-hint">
+          <span>Model inference: 100% offline in Chrome</span>
+          <span id="activeToolsHint">0 MCP tools active</span>
+        </div>
+      </footer>
+    </main>
+
+    <!-- Optional MCP Sidebar -->
+    <aside id="mcpSidebar" class="mcp-sidebar hidden">
+      <div class="sidebar-header">
+        <h2>MCP Connections (Optional)</h2>
+        <button id="closeMcpDrawerBtn" class="btn-secondary btn-sm" type="button">Close</button>
+      </div>
+
+      <div class="sidebar-content">
+        <div class="panel-card">
+          <div class="toggle-row">
+            <div>
+              <strong>Enable MCP Support</strong>
+              <div class="status-text">Only MCP calls use the network</div>
+            </div>
+            <input id="mcpGlobalToggle" type="checkbox" style="width:18px;height:18px;cursor:pointer;" />
+          </div>
+        </div>
+
+        <form id="addServerForm" class="panel-card">
+          <h3>Add MCP Server</h3>
+          <div class="field">
+            <label for="serverNameInput">Name</label>
+            <input id="serverNameInput" type="text" placeholder="e.g. GitHub MCP" required />
+          </div>
+          <div class="field">
+            <label for="serverUrlInput">MCP Endpoint URL (Streamable HTTP)</label>
+            <input id="serverUrlInput" type="url" placeholder="https://example.com/mcp" required />
+          </div>
+          <div class="field">
+            <label for="serverAuthSelect">Authentication Mode</label>
+            <select id="serverAuthSelect">
+              <option value="auto" selected>Auto-Detect (No Auth / OAuth 2.1)</option>
+              <option value="noauth">No Auth</option>
+              <option value="oauth">OAuth 2.1 (PKCE)</option>
+            </select>
+          </div>
+          <label style="display:flex;align-items:center;gap:0.45rem;font-size:0.8rem;cursor:pointer;">
+            <input id="serverProxyCheckbox" type="checkbox" />
+            <span>Use local CORS proxy (<code>/mcp-proxy</code>)</span>
+          </label>
+
+          <details class="advanced-box">
+            <summary>Advanced OAuth Settings (optional)</summary>
+            <div class="advanced-fields">
+              <div class="field">
+                <label for="oauthClientIdInput">Client ID</label>
+                <input id="oauthClientIdInput" type="text" placeholder="Leave blank for Dynamic Registration" />
+              </div>
+              <div class="field">
+                <label for="oauthScopeInput">Scope</label>
+                <input id="oauthScopeInput" type="text" placeholder="e.g. mcp:tools" />
+              </div>
+              <div class="field">
+                <label for="oauthAuthUrlInput">Authorization Endpoint URL</label>
+                <input id="oauthAuthUrlInput" type="url" placeholder="Auto-discovered if blank" />
+              </div>
+              <div class="field">
+                <label for="oauthTokenUrlInput">Token Endpoint URL</label>
+                <input id="oauthTokenUrlInput" type="url" placeholder="Auto-discovered if blank" />
+              </div>
+              <div class="field">
+                <label for="oauthManualTokenInput">Manual Bearer Token (optional)</label>
+                <input id="oauthManualTokenInput" type="password" placeholder="Paste token to skip OAuth popup" />
+              </div>
+            </div>
+          </details>
+
+          <button class="btn-primary" type="submit">Add &amp; Connect</button>
+        </form>
+
+        <div class="panel-card">
+          <h3>Configured Servers</h3>
+          <div id="serversList" style="display:flex;flex-direction:column;gap:0.65rem;"></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
